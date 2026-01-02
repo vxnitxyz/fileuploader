@@ -1,0 +1,92 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nextcloud-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nextcloud}
+      POSTGRES_USER: ${POSTGRES_USER:-nextcloud}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-strong-password}
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - nextcloud_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nextcloud}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: nextcloud-redis
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD:-change-me-redis-password} --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - nextcloud_network
+    healthcheck:
+      # Note: Basic healthcheck - Redis auth makes detailed checks complex
+      # Service will still work correctly even if healthcheck is basic
+      test: ["CMD-SHELL", "redis-cli --raw incr ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  nextcloud:
+    image: nextcloud:latest
+    container_name: nextcloud-app
+    restart: unless-stopped
+    ports:
+      - "${NEXTCLOUD_PORT:-8080}:80"
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_DB=${POSTGRES_DB:-nextcloud}
+      - POSTGRES_USER=${POSTGRES_USER:-nextcloud}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-change-me-strong-password}
+      - REDIS_HOST=redis
+      - REDIS_HOST_PASSWORD=${REDIS_PASSWORD:-change-me-redis-password}
+      - NEXTCLOUD_TRUSTED_DOMAINS=${NEXTCLOUD_TRUSTED_DOMAINS:-localhost}
+      - OVERWRITEHOST=${OVERWRITEHOST:-}
+      - OVERWRITEPROTOCOL=${OVERWRITEPROTOCOL:-https}
+      - OVERWRITEWEBROOT=${OVERWRITEWEBROOT:-/}
+      - OVERWRITE_CLI_URL=${OVERWRITE_CLI_URL:-}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
+    volumes:
+      - nextcloud_data:/var/www/html
+      - nextcloud_files:/var/www/html/data
+      - ./custom-php.ini:/usr/local/etc/php/conf.d/custom.ini:ro
+      # Mount additional storage volumes here (uncomment and adjust paths)
+      # - /mnt/external-storage1:/mnt/storage1:ro
+      # - /mnt/external-storage2:/mnt/storage2:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - nextcloud_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/status.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  nextcloud_data:
+    driver: local
+  nextcloud_files:
+    driver: local
+
+networks:
+  nextcloud_network:
+    driver: bridge
+

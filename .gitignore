@@ -1,0 +1,39 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Backup files
+backups/
+*.tar.gz
+*.sql.gz
+*.rdb
+
+# Docker volumes (if not using named volumes)
+data/
+volumes/
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# SSL certificates
+*.pem
+*.key
+*.crt
+letsencrypt/
+
+# Temporary files
+tmp/
+temp/
+
